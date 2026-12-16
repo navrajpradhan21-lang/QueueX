@@ -1,4 +1,4 @@
-import Bussiness from "../models/business.model.js";
+import Business from "../models/business.model.js";
 import User from "../models/user.model.js";
 
 // Create Business
@@ -53,7 +53,7 @@ export const createBusiness = async (req, res) => {
 // Get my business
 export const getMyBusinesses = async (req, res) => {
     try {
-        const businesses = await Bussiness.find({
+        const businesses = await Business.find({
             owner: req.user._id,
         })
         if (!businesses) {

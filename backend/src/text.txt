@@ -1,0 +1,3 @@
+Note:Later, we can add category, staff, bufferTime, and bookingType to support different business workflows.
+
+This way, QueueX becomes a reusable appointment and queue management platform rather than just a salon booking application.

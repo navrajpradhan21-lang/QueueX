@@ -7,7 +7,7 @@ import redis from "../config/redis.js";
 
 export const login = async (req, res) => {
     try {
-        const idToken = req.body;
+        const { idToken } = req.body ?? {};
         if (!idToken) {
             return res.status(400).json({
                 success: false,
@@ -27,15 +27,15 @@ export const login = async (req, res) => {
         // Creating a new user
         if (!user) {
             user = await User.create({
-                name: decoded.name || "",
-                email: decoded.email || "",
-                firebaseUid: decoded.uid
+                name: decodedToken.name || decodedToken.email || "",
+                email: decodedToken.email || "",
+                firebaseUid: decodedToken.uid
             })
         }
         // creating a session id and cache using redis
         const sessionId = crypto.randomUUID();
         await redis.set(`session:${sessionId}`,JSON.stringify({
-            userId: user._id,
+            userData: { userId: user._id },
             name:user.name,
             email:user.email,
             role:user.role

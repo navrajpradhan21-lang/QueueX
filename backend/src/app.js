@@ -2,11 +2,19 @@ import express from "express"
 import helmet from "helmet"
 import morgan from "morgan"
 import cookieParser from "cookie-parser";
+import cors from "cors";
+import dotenv from "dotenv";
 import authRouter from "./routes/auth.routes.js";
 import BusinessRouter from "./routes/business.routes.js";
-
+import ServiceRouter from "./routes/services.routes.js";
 
 const app = express();
+dotenv.config();
+
+app.use(cors({
+  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  credentials: true,
+}));
 
 // Security middleware
 app.use(helmet());
@@ -30,6 +38,7 @@ app.get("/api/health",(req,res)=>{
 
 app.use("/api/auth",authRouter);
 app.use("/api/business",BusinessRouter);
+app.use("/api/services", ServiceRouter);
 
 
 
