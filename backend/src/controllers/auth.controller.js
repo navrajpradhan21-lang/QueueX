@@ -1,0 +1,85 @@
+
+import User from "../models/user.model.js";
+import firebaseAuth from "../config/firebase.js";
+import redis from "../config/redis.js";
+
+
+
+export const login = async (req, res) => {
+    try {
+        const idToken = req.body;
+        if (!idToken) {
+            return res.status(400).json({
+                success: false,
+                message: "Firebase ID token required",
+            });
+        }
+        // Verify FireBase Identity 
+        const decodedToken = await firebaseAuth.verifyIdToken(idToken);
+
+        // if (!decodedToken.email || !decodedToken.email_verified) {
+        //     return res.status(403).json({
+        //     success: false,
+        //     message: "Verified email required",
+        //     });
+        // }
+        let user = await User.findOne({ firebaseUid: decodedToken.uid })
+        // Creating a new user
+        if (!user) {
+            user = await User.create({
+                name: decoded.name || "",
+                email: decoded.email || "",
+                firebaseUid: decoded.uid
+            })
+        }
+        // creating a session id and cache using redis
+        const sessionId = crypto.randomUUID();
+        await redis.set(`session:${sessionId}`,JSON.stringify({
+            userId: user._id,
+            name:user.name,
+            email:user.email,
+            role:user.role
+        }),"EX",7*24*60*60);
+
+        res.cookie("session", sessionId, {
+            httpOnly: true,
+            secure: false,
+            sameSite: "strict",
+            maxAge: 1000 * 60 * 60 * 24 * 7,
+        })
+
+        return res.status(201).json({
+            success: true,
+            user
+        });
+
+
+    } catch (error) {
+        console.log(error)
+        return res.status(500).json({ success: false, message: "Login Failed" })
+    }
+}
+
+export const logout = async (req, res) => {
+    try {
+        const sessionId = req.cookies?.session;
+        if(sessionId){
+            await redis.del(`session:${sessionId}`)
+        }
+        res.clearCookie("session", sessionId, {
+            httpOnly: true,
+            secure: false,
+            sameSite: "strict",
+        });
+        return res.status(200).json({
+            success: true,
+            message: "Logout Successfully"
+        })
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "logout failed"
+        })
+    }
+}

@@ -1,0 +1,79 @@
+import Bussiness from "../models/business.model.js";
+import User from "../models/user.model.js";
+
+// Create Business
+export const createBusiness = async (req, res) => {
+    try {
+        const { name, description, category, address, phone } = req.body;
+
+        // Validate required fields
+        if (!name || !category || !address) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, category and address are required",
+            });
+        }
+
+        // Generate unique slug
+        const slug =
+            `${name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-")}-${randomUUID().slice(0, 8)}`;
+        // Why generate a slug?
+        // A slug gives every business a readable URL identifier.
+        // Create business
+        const business = await Business.create({
+            name,
+            slug,
+            description,
+            category,
+            address,
+            phone,
+            owner: req.user._id,
+        });
+
+        // Promote user to owner
+        await User.findByIdAndUpdate(req.user._id, {
+            role: "owner",
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Business created successfully",
+            business,
+        });
+
+    } catch (error) {
+        console.error("Create Business Error:", error)
+        return res.status(500).json({
+            success: false,
+            message: "Failed to create business",
+        });
+    }
+};
+
+// Get my business
+export const getMyBusinesses = async (req, res) => {
+    try {
+        const businesses = await Bussiness.find({
+            owner: req.user._id,
+        })
+        if (!businesses) {
+            return res.status(404).json({
+                success: false,
+                message: "No businesses found"
+            })
+        }
+        return res.status(200).json({
+            success: true,
+            count: businesses.length,
+            businesses,
+        });
+
+    } catch (error) {
+        console.error("Get businesses error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch businesses",
+        });
+    }
+};
