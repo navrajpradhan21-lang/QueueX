@@ -1,0 +1,53 @@
+﻿# QueueX Codebase Summary
+
+## What the project does
+
+QueueX is a web application for joining and managing business queues. Customers can find a queue, claim a token, and track their turn. Business owners can create a business and manage its services.
+
+## Repository layout
+
+- `frontend/` — React and Vite single-page application.
+- `backend/` — Express API backed by MongoDB, Redis, and Firebase Admin.
+- `frontend/src/pages/` — Home, sign-in, role choice (`Continue`), customer, and business pages. Customer and Business are currently placeholder pages.
+- `frontend/src/components/layout/` — Shared navigation and footer.
+- `frontend/src/store/` — Redux Toolkit store and user/session state.
+- `frontend/src/lib/` — Firebase client initialization, Google sign-in, and the shared credentialed API helper.
+- `backend/src/routes/` — Authentication, business, and service routes.
+- `backend/src/controllers/` — API request handlers.
+- `backend/src/models/` — Mongoose User, Business, and Service models.
+- `backend/src/middleware/` — Cookie-session authentication and role authorization.
+- `backend/src/config/` — MongoDB, Redis, and Firebase Admin setup.
+
+## Frontend
+
+The frontend uses React 19, React Router, Tailwind CSS, Redux Toolkit, React Redux, Firebase Authentication, and Vite. Its routes are `/`, `/signin`, `/continue`, `/customer`, and `/mybusiness`.
+
+Google sign-in uses Firebase popup authentication. The client obtains a Firebase ID token and posts it to the backend; the backend verifies it and creates a Redis-backed session cookie. Redux holds the current user and restores it from the backend session on app startup. The navbar displays the user's profile image or initials and provides sign-out.
+
+Useful commands, run from `frontend/`:
+
+- `npm run dev` — start the Vite development server.
+- `npm run build` — create a production build.
+- `npm run lint` — run ESLint.
+
+## Backend
+
+The Express API uses MongoDB/Mongoose for application data, Redis for sessions, Firebase Admin to verify Firebase ID tokens, and cookie-based sessions. CORS is configured to allow the frontend origin with credentials.
+
+Main API areas:
+
+- `/api/auth` — login, current session (`GET /me`), logout, and role-check routes.
+- `/api/business` — create a business and list the current owner's businesses.
+- `/api/services` — public service reads and owner-protected service create/update/delete operations.
+- `/api/health` — API health check.
+
+Useful commands, run from `backend/`:
+
+- `npm run dev` — start with Nodemon.
+- `npm start` — start the server.
+
+## Configuration and packaging
+
+Use `frontend/.env.example` as the template for Firebase web configuration and `VITE_API_URL`. The backend requires environment configuration for MongoDB, Redis, Firebase Admin credentials, and the allowed frontend origin. Environment files containing credentials are deliberately excluded from this archive; do not share service-account private keys.
+
+The archive includes the application source, static frontend assets, package manifests and lockfiles, Vite/ESLint configuration, and this summary. It excludes `.env` files, `node_modules`, build output, and Git metadata so it is smaller and safer to upload.

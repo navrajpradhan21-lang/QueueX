@@ -1,8 +1,8 @@
 
 import express from "express";
 
-import protect from "../middleware/authMiddleware.js";
-import authorize from "../middleware/authorize.js";
+import protect from "../middleware/auth.middleware.js";
+import authorize from "../middleware/authorize.middleware.js";
 
 import {
   createService,
@@ -10,7 +10,7 @@ import {
   updateService,
   deleteService,
   getService,
-} from "../controllers/serviceController.js";
+} from "../controllers/service.controller.js";
 
 const ServiceRouter = express.Router();
 

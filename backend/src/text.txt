@@ -1,3 +1,8 @@
 Note:Later, we can add category, staff, bufferTime, and bookingType to support different business workflows.
 
 This way, QueueX becomes a reusable appointment and queue management platform rather than just a salon booking application.
+
+1. Create the customer and business destination pages and add routes for them in AppRoutes.jsx.
+2. In Continue.jsx, add useNavigate() and a handler for each button to navigate to its destination.
+3. The backend currently defaults new users to the customer role. For business setup, add a protected API endpoint to update the user’s role to owner, then update the Redux user state before navigating.
+4. Connect each button’s onClick to its handler.

@@ -1,0 +1,73 @@
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  })
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok || data.success === false) {
+    const error = new Error(data.message || `Request failed (${response.status})`)
+    error.status = response.status
+    throw error
+  }
+
+  return data
+}
+
+export const authApi = {
+  login: (idToken) => request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+  }),
+  currentUser: () => request('/api/auth/me'),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
+}
+
+export const businessApi = {
+  create:(businessData)=>
+    request("/api/business/create",{
+      method:"POST",
+      body:JSON.stringify(businessData),
+    }),
+
+    getMyBusinesses:()=>
+      request("/api/business/me"),
+
+    getAll:()=>
+      request("/api/business/allbusinesses")
+};
+
+
+export const serviceApi = {
+  // get individual service by id (PUBLIC)
+  getbyservicesId:(serviceId)=>
+    request(`/api/service/${serviceId}`),
+  // get all the services offered by business
+  getBybusiness:(businessId)=>
+    request(`/api/service/business/${businessId}`),
+
+  // create service 
+  create:(businessId,serviceData)=>
+    request(`/api/service/business/${businessId}`,{
+      method:"POST",
+      body:JSON.stringify(serviceData)
+    }),
+  // update service
+  update:(businessId,serviceId,serviceData)=>
+    request(`/api/service/business/${businessId}/${serviceId}`,{
+      method:"PATCH",
+      body:JSON.stringify(serviceData)
+    }),
+  //remove
+  remove:(businessId ,serviceId)=>
+    request(`/api/business/${businessId}/${serviceId}`,{
+      methos:"DELETE",
+    }) ,   
+
+};

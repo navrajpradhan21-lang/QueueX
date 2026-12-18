@@ -15,6 +15,10 @@ const userSchema = new mongoose.Schema({
         lowercase:true,
         trim:true,
     },
+    photoURL:{
+        type:String,
+        default:"",
+    },
     role:{
         type:String,
         enum:["customer","owner","staff"],

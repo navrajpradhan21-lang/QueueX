@@ -1,8 +1,10 @@
 import React from 'react'
+import { useSelector } from 'react-redux'
 import { ArrowDown, ArrowRight, Bell, ChartNoAxesColumnIncreasing, Clock3, MapPin, Radio, ShieldCheck, Smartphone, Users } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import { Button } from '@/components/ui/button'
+import { Navigate, useNavigate } from 'react-router-dom'
 
 const features = [
   { icon: Smartphone, title: 'Join from anywhere', text: 'Take a place in line from your phone, wherever you are.' },
@@ -16,8 +18,15 @@ const steps = [
   { number: '03', title: 'Make time yours', text: 'Keep an eye on your turn and arrive when it matters.' },
 ]
 
-const Home = () => (
-  <div className="min-h-screen overflow-hidden bg-[#f8fafc] text-slate-900">
+const Home = () => {
+  const navigate = useNavigate()
+  const { user } = useSelector((state) => state.user)
+  const handlePrimaryAction = () => user
+    ? navigate('/continue')
+    : window.location.assign('/signin')
+
+  return (
+    <div className="min-h-screen overflow-hidden bg-[#f8fafc] text-slate-900">
     <Navbar />
     <main>
       <section className="relative mx-auto grid min-h-[620px] max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:px-12 lg:py-24">
@@ -29,7 +38,10 @@ const Home = () => (
           <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl xl:text-7xl">Skip the wait.<br /><span className="text-indigo-600">Own your time.</span></h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Join a queue from anywhere and watch your place move. Head over when it is nearly your turn.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button className="h-12 rounded-xl bg-indigo-600 px-6 text-base text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700" onClick={() => { window.location.href = '/signin' }}>Get started <ArrowRight className="ml-2 size-4" /></Button>
+            <Button className="h-12 rounded-xl bg-indigo-600 px-6 text-base
+             text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-700" 
+             onClick={handlePrimaryAction}>{user ? 'Continue' : 'Get started'} <ArrowRight className="ml-2 size-4" />
+             </Button>
             <a href="#features" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-700">Explore features <ArrowDown className="size-4" /></a>
           </div>
           <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-500">
@@ -70,7 +82,8 @@ const Home = () => (
       </section>
     </main>
     <Footer />
-  </div>
-)
+    </div>
+  )
+}
 
 export default Home

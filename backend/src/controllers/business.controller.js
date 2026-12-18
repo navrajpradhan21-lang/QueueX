@@ -1,10 +1,11 @@
 import Business from "../models/business.model.js";
 import User from "../models/user.model.js";
+import { randomUUID } from "node:crypto";
 
 // Create Business
 export const createBusiness = async (req, res) => {
     try {
-        const { name, description, category, address, phone } = req.body;
+        const { name, description, category, address, phone, openingHours } = req.body;
 
         // Validate required fields
         if (!name || !category || !address) {
@@ -27,6 +28,7 @@ export const createBusiness = async (req, res) => {
             category,
             address,
             phone,
+            openingHours,
             owner: req.user._id,
         });
 
@@ -74,6 +76,26 @@ export const getMyBusinesses = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to fetch businesses",
+        });
+    }
+};
+// get all the businesss
+export const getAllBusinesses = async(req,res)=>{
+    try{
+        const businesses = await Business.find({isActive:true})
+        .select("name slug category description address phone")
+        .sort({createdAt:-1});
+        return res.status(200).json({
+            success:true,
+            count:businesses.length,
+            businesses,
+        });
+
+    }catch(error){
+        console.error("Get businesses error:",error);
+        return res.status(500).json({
+            success:false,
+            message:"Failed to feetch businesses",
         });
     }
 };

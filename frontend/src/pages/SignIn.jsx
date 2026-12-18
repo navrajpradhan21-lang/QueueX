@@ -1,14 +1,34 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CircleDashed, Eye, EyeOff, LockKeyhole, Mail, Sparkles } from 'lucide-react'
+import { getGoogleSignInError } from '@/lib/googleAuth'
+import { useDispatch } from 'react-redux'
+import { googleSignIn } from '@/store/userSlice'
 
 const SignIn = () => {
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [previewMessage, setPreviewMessage] = useState('')
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const [googleError, setGoogleError] = useState('')
 
   const handleSubmit = (event) => {
     event.preventDefault()
     setPreviewMessage('This is a design preview. Connect an authentication provider to sign in.')
+  }
+
+  const handleGoogleSignIn = async () => {
+    setGoogleError('')
+    setGoogleLoading(true)
+    try {
+      await dispatch(googleSignIn()).unwrap()
+      navigate('/')
+    } catch (error) {
+      setGoogleError(getGoogleSignInError(error))
+    } finally {
+      setGoogleLoading(false)
+    }
   }
 
   return (
@@ -16,6 +36,7 @@ const SignIn = () => {
       <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-indigo-700 via-indigo-700 to-violet-800 p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden="true" className="absolute -right-32 top-10 size-[28rem] rounded-full bg-violet-400/20 blur-3xl" />
         <div aria-hidden="true" className="absolute -bottom-40 -left-24 size-[30rem] rounded-full bg-sky-400/20 blur-3xl" />
+        
         <Link to="/" className="relative inline-flex w-fit items-center gap-2.5 text-2xl font-extrabold tracking-tight" aria-label="QueueX home">
           <span className="flex size-10 items-center justify-center rounded-xl bg-white/15"><CircleDashed className="size-6" /></span>
           QueueX
@@ -66,12 +87,15 @@ const SignIn = () => {
             </div>
 
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600"><input type="checkbox" name="remember" className="size-4 rounded border-slate-300 accent-indigo-600 focus:ring-indigo-500" />Remember me on this device</label>
-
             <button type="submit" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/25">Sign in <ArrowRight className="size-4" /></button>
             {previewMessage && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-800">{previewMessage}</p>}
           </form>
 
-          <div className="my-7 flex items-center gap-4"><span className="h-px flex-1 bg-slate-200" /><span className="text-xs font-medium uppercase tracking-wider text-slate-400">Secure access</span><span className="h-px flex-1 bg-slate-200" /></div>
+          <div className="my-7 flex items-center gap-4"><span className="h-px flex-1 bg-slate-200" /><span className="text-xs font-medium uppercase tracking-wider text-slate-400">Or continue with</span><span className="h-px flex-1 bg-slate-200" /></div>
+          <button type="button" onClick={handleGoogleSignIn} disabled={googleLoading} className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/15 disabled:cursor-wait disabled:opacity-60">
+            <span aria-hidden="true" className="text-lg font-bold text-[#4285F4]">G</span>{googleLoading ? 'Connecting to Google…' : 'Continue with Google'}
+          </button>
+          {googleError && <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-5 text-rose-700">{googleError}</p>}
           <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4"><p className="text-sm font-semibold text-slate-800">New to QueueX?</p><p className="mt-1 text-sm leading-5 text-slate-600">Account creation will be available when sign-in is connected.</p></div>
         </div>
         <p className="pb-2 text-center text-xs leading-5 text-slate-400">By continuing, you agree to QueueX’s Terms of Service and Privacy Policy.</p>

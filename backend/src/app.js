@@ -38,7 +38,7 @@ app.get("/api/health",(req,res)=>{
 
 app.use("/api/auth",authRouter);
 app.use("/api/business",BusinessRouter);
-app.use("/api/services", ServiceRouter);
+app.use("/api/service", ServiceRouter);
 
 
 

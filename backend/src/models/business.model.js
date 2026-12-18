@@ -12,6 +12,11 @@ const businessSchema = new mongoose.Schema({
         unique:true,
 
     },
+    category:{
+        type:String,
+        required:true,
+        trim:true
+    },
     description:{
         type:String,
         default:"",
@@ -24,6 +29,11 @@ const businessSchema = new mongoose.Schema({
       type: String,
       default: "",
 
+    },
+    
+    openingHours: {
+      type: String,
+      default: "9:00 am to 6:00 pm",
     },
     owner:{
         type:mongoose.Schema.Types.ObjectId,

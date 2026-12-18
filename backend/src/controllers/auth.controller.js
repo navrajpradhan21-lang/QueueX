@@ -29,8 +29,12 @@ export const login = async (req, res) => {
             user = await User.create({
                 name: decodedToken.name || decodedToken.email || "",
                 email: decodedToken.email || "",
+                photoURL: decodedToken.picture || "",
                 firebaseUid: decodedToken.uid
             })
+        } else if (decodedToken.picture && user.photoURL !== decodedToken.picture) {
+            user.photoURL = decodedToken.picture
+            await user.save()
         }
         // creating a session id and cache using redis
         const sessionId = crypto.randomUUID();
@@ -66,7 +70,7 @@ export const logout = async (req, res) => {
         if(sessionId){
             await redis.del(`session:${sessionId}`)
         }
-        res.clearCookie("session", sessionId, {
+        res.clearCookie("session", {
             httpOnly: true,
             secure: false,
             sameSite: "strict",
@@ -82,4 +86,8 @@ export const logout = async (req, res) => {
             message: "logout failed"
         })
     }
+}
+
+export const getCurrentUser = async (req, res) => {
+    return res.status(200).json({ success: true, user: req.user });
 }
