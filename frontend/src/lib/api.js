@@ -68,8 +68,8 @@ export const serviceApi = {
   //remove
   remove:(businessId ,serviceId)=>
     request(`/api/business/${businessId}/${serviceId}`,{
-      methos:"DELETE",
-    }) ,   
+      method:"DELETE",
+    }),  
 
 };
 
@@ -81,7 +81,7 @@ export const queueApi = {
     }),
   
   join:(queueId)=>
-    request(`/api/services/${queueId}/join`,{
+    request(`/api/queues/${queueId}/join`,{
       method:"POST",
     }), 
     
@@ -89,10 +89,46 @@ export const queueApi = {
   getByBusiness:(businessId)=>
     request(`/api/queues/business/${businessId}`),  
 
+  getMine: () =>
+    request("/api/queues/mine"),
+
+  hideHistoryTicket: (ticketId) =>
+    request(`/api/queues/tickets/${ticketId}/history`, { method: "DELETE" }),
+
+  clearMyHistory: () =>
+    request("/api/queues/mine/history", { method: "DELETE" }),
+
 
   // All the queues created by owner 
   getMyQueues:(businessId)=>
-    request(`/api/queues/my/${businessId}`)
+    request(`/api/queues/my/${businessId}`),
+
+  pause:(queueId)=>
+    request(`/api/queues/${queueId}/pause`,{
+      method:"PATCH",
+    }),
+
+  resume:(queueId)=>
+    request(`/api/queues/${queueId}/resume`,{
+      method:"PATCH",
+    }),
+
+  
+  callNext: (queueId) =>
+    request(`/api/queues/${queueId}/next`, {
+      method: "PATCH",
+    }),
+
+  complete: (queueId) =>
+    request(`/api/queues/${queueId}/complete`, {
+      method: "PATCH",
+    }),
+
+  cancelTicket: (ticketId) =>
+    request(`/api/queues/tickets/${ticketId}/cancel`, {
+      method: "PATCH",
+    }),  
+
 
 };
 

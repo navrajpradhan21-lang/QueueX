@@ -43,6 +43,11 @@ const queueTicketSchema = new mongoose.Schema(
       default: true,
     },
 
+    hiddenFromCustomer: {
+      type: Boolean,
+      default: false,
+    },
+
     joinedAt: {
       type: Date,
       default: Date.now,

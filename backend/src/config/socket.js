@@ -12,7 +12,10 @@ import Business from "../models/business.model.js";
 const initializeSocket = (server) => {
     const io = new Server(server, {
         cors: {
-            origin: process.env.FRONTEND_URL,
+            origin:
+                process.env.CLIENT_URL ||
+                process.env.FRONTEND_URL ||
+                "http://localhost:5173",
             credentials: true,
         },
     });
@@ -35,9 +38,13 @@ const initializeSocket = (server) => {
             if (!sessionData) {
                 return next(new Error("Session expired"));
             }
-            const { userId } = JSON.parse(sessionData);
+            const { userData } = JSON.parse(sessionData);
+            const userId = userData?.userId;
+            if (!userId) {
+                return next(new Error("Invalid session"));
+            }
 
-            const user = await User.findById(userId).select("-_v");
+            const user = await User.findById(userId).select("-__v");
             if (!user) {
                 return next(new Error("User not found"));
             }

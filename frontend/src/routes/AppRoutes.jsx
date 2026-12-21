@@ -6,7 +6,7 @@ import Customer from '@/pages/Customer';
 import CreateBusiness from '@/pages/CreateBusiness';
 import Business from '@/pages/Business';
 import Queue from '@/pages/Queue';
-import MyQueues from '@/pages/MyQueues';
+
 
 const AppRoutes = () => {
   return (
@@ -18,7 +18,7 @@ const AppRoutes = () => {
         <Route path='/createbusiness' element={<CreateBusiness/>}/>
         <Route path='/mybusiness' element={<Business/>}/>
         <Route path='/queues/:businessId' element={<Queue/>}/>
-        <Route path='/my-Queues' element={<MyQueues/>}/>
+        
     </Routes>
   )
 }

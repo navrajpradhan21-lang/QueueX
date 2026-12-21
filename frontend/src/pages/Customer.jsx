@@ -1,7 +1,6 @@
-import React from 'react'
-import { useEffect, useState, useMemo } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate, Link } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import {
     Search,
     MapPin,
@@ -17,21 +16,89 @@ import {
     ArrowLeft
 } from "lucide-react";
 
-import { businessApi, serviceApi } from '@/lib/api'
+import { authApi, businessApi, queueApi, serviceApi } from "@/lib/api";
+import MyQueues from "@/pages/MyQueues";
 
 const Customer = () => {
     const navigate = useNavigate();
-    const dispatch = useDispatch();
     const user = useSelector((state) => state.user.user);
+    const [activeView, setActiveView] = useState("discover");
 
     const [businesses, setBusinesses] = useState([]);
-    const [selectedBusiness, setSelectedBusiness] = useState([]);
+    const [selectedBusiness, setSelectedBusiness] = useState(null);
     const [services, setServices] = useState([]);
     const [search, setSearch] = useState("");
     const [activeCategory, setActiveCategory] = useState("All");
     const [loading, setLoading] = useState(true);
     const [servicesLoading, setServicesLoading] = useState(false);
     const [error, setError] = useState("");
+    const [myTickets, setMyTickets] = useState([]);
+    const [myTicketsLoading, setMyTicketsLoading] = useState(true);
+    const [myTicketsLoaded, setMyTicketsLoaded] = useState(false);
+    const [myTicketsError, setMyTicketsError] = useState("");
+    const [cancelingTicketId, setCancelingTicketId] = useState("");
+    const [deletingHistoryTicketId, setDeletingHistoryTicketId] = useState("");
+    const [clearingHistory, setClearingHistory] = useState(false);
+
+    const loadMyTickets = useCallback(async () => {
+        try {
+            setMyTicketsLoading(true);
+            setMyTicketsError("");
+            const response = await queueApi.getMine();
+            setMyTickets(response.tickets || []);
+        } catch (err) {
+            setMyTicketsError(err.message || "Unable to load your queue tickets.");
+        } finally {
+            setMyTicketsLoading(false);
+            setMyTicketsLoaded(true);
+        }
+    }, []);
+
+    const openTicketView = (view) => {
+        setActiveView(view);
+        if (!myTicketsLoaded) loadMyTickets();
+    };
+
+    const handleCancelTicket = async (ticketId) => {
+        try {
+            setCancelingTicketId(ticketId);
+            setMyTicketsError("");
+            await queueApi.cancelTicket(ticketId);
+            await loadMyTickets();
+        } catch (err) {
+            setMyTicketsError(err.message || "Unable to cancel this ticket.");
+        } finally {
+            setCancelingTicketId("");
+        }
+    };
+
+    const handleDeleteHistoryTicket = async (ticketId) => {
+        if (!window.confirm("Remove this ticket from your history?")) return;
+        try {
+            setDeletingHistoryTicketId(ticketId);
+            setMyTicketsError("");
+            await queueApi.hideHistoryTicket(ticketId);
+            await loadMyTickets();
+        } catch (err) {
+            setMyTicketsError(err.message || "Unable to remove this ticket.");
+        } finally {
+            setDeletingHistoryTicketId("");
+        }
+    };
+
+    const handleClearHistory = async () => {
+        if (!window.confirm("Clear all completed and cancelled tickets from your history?")) return;
+        try {
+            setClearingHistory(true);
+            setMyTicketsError("");
+            await queueApi.clearMyHistory();
+            await loadMyTickets();
+        } catch (err) {
+            setMyTicketsError(err.message || "Unable to clear queue history.");
+        } finally {
+            setClearingHistory(false);
+        }
+    };
 
     // Load businesses
     useEffect(() => {
@@ -57,7 +124,6 @@ const Customer = () => {
     // Load service when customer select business
     useEffect(() => {
         if (!selectedBusiness?._id) {
-            setServices([]);
             return;
         }
         const loadServices = async () => {
@@ -67,8 +133,8 @@ const Customer = () => {
             try {
                 const data = await serviceApi.getBybusiness(selectedBusiness._id);
                 setServices(data.services || []);
-            } catch (error) {
-                setError(err.message || "unable to load services")
+            } catch (err) {
+                setError(err.message || "Unable to load services.");
             } finally {
                 setServicesLoading(false);
             }
@@ -153,21 +219,27 @@ const Customer = () => {
                 </div>
                 <nav className="mt-7 flex gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
                     <button
-                        className="flex shrink-0 items-center gap-3 rounded-xl bg-indigo-50 px-3.5 py-3 text-left font-semibold text-indigo-700"
+                        onClick={() => setActiveView("discover")}
+                        className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-3 text-left font-semibold ${activeView === "discover" ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
                     >
                         <LayoutDashboard className='size-5' />
                         Discover
                     </button>
                     <button
-                        disabled
-                        className="flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-3 text-left text-slate-400"
+                        onClick={() => openTicketView("my-queues")}
+                        className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-3 text-left font-semibold ${activeView === "my-queues" ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
                     >
                         <Ticket className='size-5' />
                         My tokens
+                        {myTickets.some((ticket) => ticket.isActive) && (
+                            <span className="ml-auto rounded-full bg-indigo-100 px-2 py-0.5 text-xs text-indigo-700">
+                                {myTickets.filter((ticket) => ticket.isActive).length}
+                            </span>
+                        )}
                     </button>
                     <button
-                        disabled
-                        className="flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-3 text-left text-slate-400"
+                        onClick={() => openTicketView("history")}
+                        className={`flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-3 text-left font-semibold ${activeView === "history" ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
                     >
                         <History className="size-5" />
                         History
@@ -183,10 +255,12 @@ const Customer = () => {
             </aside>
             {/* Main */}
             <main className="min-w-0 flex-1 px-5 py-8 sm:px-7 md:ml-70 md:px-10 md:py-10">
+                {activeView === "discover" ? (
+                <>
                 <header>
                     <p className='text-sm font-medium text-indigo-600'>CUSTOMER DASHBOARD</p>
                     <h2 className='mt-2 text-3xl font-semibold tracking-tight sm:text-4xl'>Find a service near you</h2>
-                    <p className='mt-3 text-slate-500'>Discover business explore their services and get ready to skip the wait.</p>
+                    <p className='mt-3 text-slate-500'>Choose a business, pick a service, and join an open queue.</p>
                 </header>
                 {/* Search */}
                 <div className='mt-8 flex h-14 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 shadow-sm transition focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100'>
@@ -263,7 +337,13 @@ const Customer = () => {
                                 return (
                                     <button
                                         key={business._id}
-                                        onClick={() => setSelectedBusiness(business)}
+                                        onClick={() => {
+                                            setSelectedBusiness(business);
+                                            document.getElementById("selected-services")?.scrollIntoView({
+                                                behavior: "smooth",
+                                                block: "start",
+                                            });
+                                        }}
                                         className={`rounded-2xl border bg-white p-5 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md ${isSelected
                                             ? "border-indigo-500 ring-2 ring-indigo-100"
                                             : "border-slate-200"
@@ -312,7 +392,7 @@ const Customer = () => {
                 </div>
                 {/* Selected business services */}
                 {selectedBusiness && (
-                    <section className="mt-10">
+                    <section id="selected-services" className="mt-10 scroll-mt-8">
                         <div className="mb-5">
                             <p className="text-sm font-medium text-indigo-600">
                                 SELECTED BUSINESS
@@ -365,11 +445,11 @@ const Customer = () => {
                                         </div>
 
                                         <button
-                                            onClick={()=>navigate(`/queues/${selectedBusiness._id}`)}
-                                            title="Queue Booking."
+                                            onClick={() => navigate(`/queues/${selectedBusiness._id}?serviceId=${service._id}`)}
+                                            title={`View ${service.name} queues`}
                                             className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
                                         >
-                                            View available queues
+                                            View {service.name} queues
                                             <ArrowRight className="ml-2 inline size-4" />
                                         </button>
                                     </article>
@@ -378,7 +458,22 @@ const Customer = () => {
                         )}
                     </section>
                 )}
-
+                </>
+                ) : (
+                    <MyQueues
+                        tickets={myTickets}
+                        loading={myTicketsLoading}
+                        error={myTicketsError}
+                        history={activeView === "history"}
+                        onRefresh={loadMyTickets}
+                        onCancel={handleCancelTicket}
+                        cancelingTicketId={cancelingTicketId}
+                        onDeleteTicket={handleDeleteHistoryTicket}
+                        onClearHistory={handleClearHistory}
+                        deletingTicketId={deletingHistoryTicketId}
+                        clearingHistory={clearingHistory}
+                    />
+                )}
             </main>
         </div>
     )

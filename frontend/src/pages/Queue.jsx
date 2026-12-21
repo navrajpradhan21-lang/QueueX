@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Clock,
@@ -17,8 +17,11 @@ import { queueApi } from "@/lib/api";
 export default function Queue() {
   const navigate = useNavigate();
   const { businessId } = useParams();
+  const [searchParams] = useSearchParams();
+  const selectedServiceId = searchParams.get("serviceId");
 
   const [queues, setQueues] = useState([]);
+  const [myTickets, setMyTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [joiningQueue, setJoiningQueue] = useState("");
   const [error, setError] = useState("");
@@ -33,10 +36,14 @@ export default function Queue() {
         setLoading(true);
         setError("");
 
-        const response = await queueApi.getByBusiness(businessId);
+        const [response, ticketResponse] = await Promise.all([
+          queueApi.getByBusiness(businessId),
+          queueApi.getMine(),
+        ]);
 
         if (!cancelled) {
           setQueues(response.queues || []);
+          setMyTickets(ticketResponse.tickets || []);
         }
       } catch (err) {
         if (!cancelled) {
@@ -58,6 +65,13 @@ export default function Queue() {
     };
   }, [businessId]);
 
+  const visibleQueues = selectedServiceId
+    ? queues.filter((queue) => String(queue.service?._id) === selectedServiceId)
+    : queues;
+  const selectedServiceName = queues.find(
+    (queue) => String(queue.service?._id) === selectedServiceId
+  )?.service?.name;
+
 
 
   // Join selected queue
@@ -70,12 +84,14 @@ export default function Queue() {
       const response = await queueApi.join(queueId);
 
       setSuccessTicket(response.ticket);
+      setMyTickets((tickets) => [response.ticket, ...tickets]);
     } catch (err) {
       setError(err.message || "Unable to join queue.");
 
       // If customer already has a ticket, show it
       if (err.status === 409 && err.data?.ticket) {
         setSuccessTicket(err.data.ticket);
+        setMyTickets((tickets) => [err.data.ticket, ...tickets]);
       }
     } finally {
       setJoiningQueue("");
@@ -100,11 +116,11 @@ export default function Queue() {
         </p>
 
         <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          Available queues
+          {selectedServiceName ? `${selectedServiceName} queues` : "Available queues"}
         </h1>
 
         <p className="mt-2 text-slate-500">
-          Select an active queue and get your token.
+          Choose an open queue to get a token. You can join queues for other services too.
         </p>
       </header>
 
@@ -145,24 +161,29 @@ export default function Queue() {
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white py-20">
             <Loader2 className="size-8 animate-spin text-indigo-600" />
           </div>
-        ) : queues.length === 0 ? (
+        ) : visibleQueues.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white px-6 py-20 text-center">
             <Ticket className="mx-auto size-12 text-slate-300" />
 
             <h3 className="mt-4 text-lg font-semibold">
-              No active queues
+              {selectedServiceName ? "No active queues for this service" : "No active queues"}
             </h3>
 
             <p className="mt-2 text-sm text-slate-500">
-              This business hasn't opened any queues yet.
-              Please check again later.
+              {selectedServiceName
+                ? "This service does not have an open queue yet. Try another service or check back later."
+                : "This business has not opened any queues yet. Please check again later."}
             </p>
           </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
 
-            {queues.map((queue) => {
+            {visibleQueues.map((queue) => {
               const service = queue.service;
+              const customerTicket = myTickets.find((ticket) =>
+                ticket.isActive &&
+                String(ticket.queue?._id || ticket.queue) === String(queue._id)
+              );
 
               return (
                 <article
@@ -223,11 +244,17 @@ export default function Queue() {
                     Queue date: {queue.dateKey}
                   </p>
 
+                  <p className="mt-2 text-sm text-slate-500">
+                    Now serving: <span className="font-semibold text-slate-800">
+                      {queue.currentServingNumber > 0 ? `#${queue.currentServingNumber}` : "—"}
+                    </span>
+                  </p>
+
                   <button
                     onClick={() => handleJoinQueue(queue._id)}
                     disabled={
                       Boolean(joiningQueue) ||
-                      Boolean(successTicket)
+                      Boolean(customerTicket)
                     }
                     className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -235,6 +262,11 @@ export default function Queue() {
                       <>
                         <Loader2 size={18} className="animate-spin" />
                         Joining...
+                      </>
+                    ) : customerTicket ? (
+                      <>
+                        <CheckCircle2 size={18} />
+                        Your token #{customerTicket.tokenNumber}
                       </>
                     ) : (
                       <>

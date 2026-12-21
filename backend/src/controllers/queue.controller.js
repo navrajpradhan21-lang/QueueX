@@ -131,6 +131,136 @@ export const getBusinessQueues = async (req, res) => {
   }
 };
 
+// GET THE SIGNED-IN CUSTOMER'S TICKETS
+export const getMyTickets = async (req, res) => {
+  try {
+    const tickets = await QueueTicket.find({
+      customer: req.user._id,
+      hiddenFromCustomer: { $ne: true },
+    })
+      .sort({ joinedAt: -1 })
+      .populate("business", "name address")
+      .populate("service", "name duration price")
+      .populate({
+        path: "queue",
+        select: "dateKey status currentServingNumber servingTicket",
+        populate: {
+          path: "servingTicket",
+          select: "tokenNumber status",
+        },
+      })
+      .lean();
+
+    const ticketsWithPosition = await Promise.all(
+      tickets.map(async (ticket) => {
+        const currentServingToken =
+          ticket.queue?.servingTicket?.tokenNumber ?? null;
+        let peopleAhead = 0;
+
+        if (ticket.isActive && ticket.status === "waiting" && ticket.queue) {
+          const waitingAhead = await QueueTicket.countDocuments({
+            queue: ticket.queue._id,
+            status: "waiting",
+            isActive: true,
+            tokenNumber: { $lt: ticket.tokenNumber },
+          });
+          const servingAhead =
+            currentServingToken !== null &&
+            currentServingToken < ticket.tokenNumber
+              ? 1
+              : 0;
+          peopleAhead = waitingAhead + servingAhead;
+        }
+
+        return {
+          ...ticket,
+          peopleAhead,
+          currentServingToken,
+        };
+      })
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: ticketsWithPosition.length,
+      tickets: ticketsWithPosition,
+    });
+  } catch (error) {
+    console.error("Get my tickets error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch your queue tickets",
+    });
+  }
+};
+
+// HIDE ONE INACTIVE TICKET FROM THE CUSTOMER'S HISTORY
+export const hideMyTicketHistory = async (req, res) => {
+  try {
+    const { ticketId } = req.params;
+    if (!mongoose.isValidObjectId(ticketId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+    }
+
+    const ticket = await QueueTicket.findOneAndUpdate(
+      {
+        _id: ticketId,
+        customer: req.user._id,
+        isActive: false,
+      },
+      { $set: { hiddenFromCustomer: true } },
+      { new: true }
+    );
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: "Past ticket not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket removed from your history",
+    });
+  } catch (error) {
+    console.error("Hide ticket history error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove ticket from history",
+    });
+  }
+};
+
+// HIDE ALL INACTIVE TICKETS FROM THE CUSTOMER'S HISTORY
+export const clearMyTicketHistory = async (req, res) => {
+  try {
+    const result = await QueueTicket.updateMany(
+      {
+        customer: req.user._id,
+        isActive: false,
+        hiddenFromCustomer: { $ne: true },
+      },
+      { $set: { hiddenFromCustomer: true } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Queue history cleared",
+      removedCount: result.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Clear ticket history error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to clear queue history",
+    });
+  }
+};
+
 // GET ALL THE QUEUES FOR OWNERS BUSINESS
 export const getMyQueues = async (req, res) => {
   try {
@@ -425,8 +555,6 @@ export const resumeQueue = async (req, res) => {
 
 // CALL NEXT CUSTOMER
 export const callNextCustomer = async (req, res) => {
-  const session = await mongoose.startSession();
-
   try {
     const { queueId } = req.params;
 
@@ -437,59 +565,135 @@ export const callNextCustomer = async (req, res) => {
       });
     }
 
-    let calledTicket = null;
+    const queue = await Queue.findOne({
+      _id: queueId,
+      createdBy: req.user._id,
+    });
 
-    await session.withTransaction(async () => {
-      const queue = await Queue.findOne({
+    if (!queue) {
+      return res.status(404).json({
+        success: false,
+        message: "Queue not found",
+      });
+    }
+
+    if (queue.status !== "active") {
+      return res.status(400).json({
+        success: false,
+        message: "Queue is paused, closed or unavailable",
+      });
+    }
+
+    if (queue.servingTicket) {
+      const reservedTicket = await QueueTicket.findOne({
+        _id: queue.servingTicket,
+        queue: queueId,
+        isActive: true,
+      });
+
+      // Recover a reservation left between the queue update and ticket update.
+      if (reservedTicket?.status === "waiting") {
+        const recoveredTicket = await QueueTicket.findOneAndUpdate(
+          {
+            _id: reservedTicket._id,
+            queue: queueId,
+            status: "waiting",
+            isActive: true,
+          },
+          { $set: { status: "serving" } },
+          { new: true }
+        );
+
+        if (recoveredTicket) {
+          emitQueueUpdate(req, queueId, "customer_called", {
+            tokenNumber: recoveredTicket.tokenNumber,
+          });
+
+          return res.status(200).json({
+            success: true,
+            message: "Next customer called successfully",
+            ticket: recoveredTicket,
+          });
+        }
+
+        await Queue.updateOne(
+          { _id: queueId, servingTicket: reservedTicket._id },
+          { $set: { servingTicket: null, currentServingNumber: 0 } }
+        );
+      } else if (reservedTicket?.status === "serving") {
+        return res.status(409).json({
+          success: false,
+          message: "Complete the current customer first",
+        });
+      } else {
+        // Clear a pointer whose ticket is no longer active so the queue can proceed.
+        await Queue.updateOne(
+          { _id: queueId, servingTicket: queue.servingTicket },
+          { $set: { servingTicket: null, currentServingNumber: 0 } }
+        );
+      }
+    }
+
+    const nextTicket = await QueueTicket.findOne({
+      queue: queueId,
+      status: "waiting",
+      isActive: true,
+    }).sort({ tokenNumber: 1 });
+
+    if (!nextTicket) {
+      return res.status(404).json({
+        success: false,
+        message: "No waiting customers",
+      });
+    }
+
+    // Reserve the queue before changing the ticket. The conditional update
+    // ensures concurrent requests can only reserve one serving ticket.
+    const reservedQueue = await Queue.findOneAndUpdate(
+      {
         _id: queueId,
         createdBy: req.user._id,
         status: "active",
-      }).session(session);
-
-      if (!queue) {
-        throw new Error("QUEUE_NOT_ACTIVE");
-      }
-
-      if (queue.servingTicket) {
-        throw new Error("CUSTOMER_ALREADY_SERVING");
-      }
-
-      const ticket = await QueueTicket.findOneAndUpdate(
-        {
-          queue: queueId,
-          status: "waiting",
-          isActive: true,
+        servingTicket: null,
+      },
+      {
+        $set: {
+          servingTicket: nextTicket._id,
+          currentServingNumber: nextTicket.tokenNumber,
         },
-        {
-          $set: { status: "serving" },
-        },
-        {
-          new: true,
-          sort: { tokenNumber: 1 },
-          session,
-        }
-      );
+      },
+      { new: true }
+    );
 
-      if (!ticket) {
-        throw new Error("NO_WAITING_CUSTOMERS");
-      }
+    if (!reservedQueue) {
+      return res.status(409).json({
+        success: false,
+        message: "A customer is already being served. Refresh the queue and try again.",
+      });
+    }
 
+    const calledTicket = await QueueTicket.findOneAndUpdate(
+      {
+        _id: nextTicket._id,
+        queue: queueId,
+        status: "waiting",
+        isActive: true,
+      },
+      { $set: { status: "serving" } },
+      { new: true }
+    );
+
+    if (!calledTicket) {
       await Queue.updateOne(
-        {
-          _id: queueId,
-          servingTicket: null,
-        },
-        {
-          $set: {
-            servingTicket: ticket._id,
-            currentServingNumber: ticket.tokenNumber,
-          },
-        },
-        { session }
+        { _id: queueId, servingTicket: nextTicket._id },
+        { $set: { servingTicket: null, currentServingNumber: 0 } }
       );
 
-      calledTicket = ticket;
-    });
+      return res.status(409).json({
+        success: false,
+        message: "The next ticket changed. Refresh the queue and try again.",
+      });
+    }
 
     emitQueueUpdate(req, queueId, "customer_called", {
       tokenNumber: calledTicket.tokenNumber,
@@ -501,41 +705,16 @@ export const callNextCustomer = async (req, res) => {
       ticket: calledTicket,
     });
   } catch (error) {
-    if (error.message === "QUEUE_NOT_ACTIVE") {
-      return res.status(400).json({
-        success: false,
-        message: "Queue is paused, closed or unavailable",
-      });
-    }
-
-    if (error.message === "CUSTOMER_ALREADY_SERVING") {
-      return res.status(409).json({
-        success: false,
-        message: "Complete the current customer first",
-      });
-    }
-
-    if (error.message === "NO_WAITING_CUSTOMERS") {
-      return res.status(404).json({
-        success: false,
-        message: "No waiting customers",
-      });
-    }
-
     console.error("Call next customer error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to call next customer",
     });
-  } finally {
-    await session.endSession();
   }
 };
 
 // COMPLETE CURRENT CUSTOMER
 export const completeCurrentCustomer = async (req, res) => {
-  const session = await mongoose.startSession();
-
   try {
     const { queueId } = req.params;
 
@@ -546,57 +725,57 @@ export const completeCurrentCustomer = async (req, res) => {
       });
     }
 
-    let completedTicket = null;
+    const queue = await Queue.findOne({
+      _id: queueId,
+      createdBy: req.user._id,
+    });
 
-    await session.withTransaction(async () => {
-      const queue = await Queue.findOne({
+    if (!queue) {
+      return res.status(404).json({
+        success: false,
+        message: "Queue not found",
+      });
+    }
+
+    if (!queue.servingTicket) {
+      return res.status(404).json({
+        success: false,
+        message: "No current customer to complete",
+      });
+    }
+
+    const completedTicket = await QueueTicket.findOneAndUpdate(
+      {
+        _id: queue.servingTicket,
+        queue: queueId,
+        status: "serving",
+        isActive: true,
+      },
+      {
+        $set: {
+          status: "completed",
+          isActive: false,
+          completedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+
+    if (!completedTicket) {
+      return res.status(404).json({
+        success: false,
+        message: "No current customer to complete",
+      });
+    }
+
+    await Queue.updateOne(
+      {
         _id: queueId,
         createdBy: req.user._id,
-      }).session(session);
-
-      if (!queue) {
-        throw new Error("QUEUE_NOT_FOUND");
-      }
-
-      if (!queue.servingTicket) {
-        throw new Error("NO_CUSTOMER_SERVING");
-      }
-
-      completedTicket = await QueueTicket.findOneAndUpdate(
-        {
-          _id: queue.servingTicket,
-          queue: queueId,
-          status: "serving",
-          isActive: true,
-        },
-        {
-          $set: {
-            status: "completed",
-            isActive: false,
-            completedAt: new Date(),
-          },
-        },
-        {
-          new: true,
-          session,
-        }
-      );
-
-      if (!completedTicket) {
-        throw new Error("SERVING_TICKET_NOT_FOUND");
-      }
-
-      await Queue.updateOne(
-        {
-          _id: queueId,
-          servingTicket: completedTicket._id,
-        },
-        {
-          $set: { servingTicket: null },
-        },
-        { session }
-      );
-    });
+        servingTicket: completedTicket._id,
+      },
+      { $set: { servingTicket: null } }
+    );
 
     emitQueueUpdate(req, queueId, "customer_completed", {
       tokenNumber: completedTicket.tokenNumber,
@@ -608,30 +787,11 @@ export const completeCurrentCustomer = async (req, res) => {
       ticket: completedTicket,
     });
   } catch (error) {
-    if (error.message === "QUEUE_NOT_FOUND") {
-      return res.status(404).json({
-        success: false,
-        message: "Queue not found",
-      });
-    }
-
-    if (
-      error.message === "NO_CUSTOMER_SERVING" ||
-      error.message === "SERVING_TICKET_NOT_FOUND"
-    ) {
-      return res.status(404).json({
-        success: false,
-        message: "No current customer to complete",
-      });
-    }
-
     console.error("Complete customer error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to complete customer",
     });
-  } finally {
-    await session.endSession();
   }
 };
 
