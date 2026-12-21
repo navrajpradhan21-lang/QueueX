@@ -2,18 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Users,
-  BarChart3,
-  Settings,
-  LogOut,
   Loader2,
   Store,
-  BriefcaseBusiness,
 } from "lucide-react";
 
-import { businessApi, serviceApi, authApi, queueApi } from "@/lib/api";
+import { businessApi, serviceApi, queueApi } from "@/lib/api";
 import socket from "@/lib/socket";
+import BusinessSidebar from "@/components/business/BusinessSidebar";
 import QueueManagement from "@/components/business/QueueManagement";
 import ServiceManagement from "@/components/business/ServiceManagement";
 
@@ -401,16 +396,6 @@ export default function Business() {
   };
 
 
-  // Logout
-  const handleLogout = async () => {
-    try {
-      await authApi.logout();
-      navigate("/signin", { replace: true });
-    } catch (err) {
-      setError(err.message || "Logout failed.");
-    }
-  };
-
   // Loading screen
   if (loading) {
     return (
@@ -470,79 +455,19 @@ export default function Business() {
     <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
 
       {/* Main layout */}
-      <div className="flex h-full">
+      <div className="flex h-full flex-col md:flex-row">
 
-        {/* Sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white p-6 md:flex md:flex-col">
-
-          {/* Logo */}
-          <div className="mb-10 flex items-center gap-2">
-            <div className="rounded-lg bg-indigo-600 p-2">
-              <BriefcaseBusiness className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold tracking-tight">
-              Queue<span className="text-indigo-600">X</span>
-            </span>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex-1 space-y-2">
-            <button
-              onClick={() => {
-                document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
-                setActiveSection("overview");
-              }}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left font-medium transition ${activeSection === "overview" ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-50"}`}
-            >
-              <LayoutDashboard size={19} />
-              Overview
-            </button>
-
-            <button
-              onClick={() => {
-                document.getElementById("my-queues")?.scrollIntoView({ behavior: "smooth", block: "start" })
-                setActiveSection("my-queues");
-              }}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left font-medium transition ${activeSection === "my-queues" ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-50"}`}
-            >
-              <Users size={19} />
-              My Queues
-            </button>
-
-            <button
-              disabled
-              className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400"
-            >
-              <Users size={19} />
-              Customers
-            </button>
-
-            <button
-              disabled
-              className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400"
-            >
-              <BarChart3 size={19} />
-              Analytics
-            </button>
-
-            <button
-              disabled
-              className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400"
-            >
-              <Settings size={19} />
-              Settings
-            </button>
-          </nav>
-
-          {/* Logout */}
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-          >
-            <LogOut size={19} />
-            Logout
-          </button>
-        </aside>
+        <BusinessSidebar
+          activeSection={activeSection}
+          onOverview={() => {
+            document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+            setActiveSection("overview");
+          }}
+          onQueues={() => {
+            document.getElementById("my-queues")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            setActiveSection("my-queues");
+          }}
+        />
 
         {/* Main content */}
         <main
@@ -554,7 +479,7 @@ export default function Business() {
               setActiveSection("overview");
             }
           }}
-          className="h-full min-w-0 flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10"
         >
 
           {/* Header */}

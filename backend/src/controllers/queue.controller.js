@@ -297,7 +297,7 @@ export const getMyQueues = async (req, res) => {
     // get actual ticket counts for each queue
     const queuesWithStats = await Promise.all(
       queues.map(async (queue) => {
-        const [waitingCount, servingCount, completedCount] =
+        const [waitingCount, servingCount, completedCount, cancelledCount] =
           await Promise.all([
             QueueTicket.countDocuments({
               queue: queue._id,
@@ -313,6 +313,10 @@ export const getMyQueues = async (req, res) => {
               queue: queue._id,
               status: "completed",
             }),
+            QueueTicket.countDocuments({
+              queue: queue._id,
+              status: "cancelled",
+            }),
           ]);
         return {
           ...queue.toObject(),
@@ -320,6 +324,7 @@ export const getMyQueues = async (req, res) => {
             waitingCount,
             servingCount,
             completedCount,
+            cancelledCount,
           },
         };
 
@@ -844,6 +849,137 @@ export const cancelTicket = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to cancel ticket",
+    });
+  }
+};
+
+
+
+// GET CUSTOMERS FOR AN OWNER'S QUEUE
+export const getQueueCustomers = async (req, res) => {
+  try {
+    const { queueId } = req.params;
+    const { status = "active" } = req.query;
+
+    // Validate queue ID
+    if (!mongoose.isValidObjectId(queueId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid queue ID",
+      });
+    }
+
+    // Validate status filter
+    const allowedStatuses = [
+      "active",
+      "waiting",
+      "serving",
+      "completed",
+      "cancelled",
+      "all",
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status filter",
+      });
+    }
+
+    // Verify queue belongs to a business owned by this user
+    const queue = await Queue.findById(queueId)
+      .populate("business", "name owner")
+      .populate("service", "name duration price");
+
+    if (!queue) {
+      return res.status(404).json({
+        success: false,
+        message: "Queue not found",
+      });
+    }
+
+    if (
+      !queue.business ||
+      queue.business.owner.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view these customers",
+      });
+    }
+
+    // Build ticket filter
+    const ticketFilter = { queue: queueId };
+
+    if (status === "active") {
+      ticketFilter.status = { $in: ["waiting", "serving"] };
+      ticketFilter.isActive = true;
+    } else if (status !== "all") {
+      ticketFilter.status = status;
+    }
+
+    // Fetch customers and status counts
+    const [customers, waitingCount, servingCount, completedCount, cancelledCount] =
+      await Promise.all([
+        QueueTicket.find(ticketFilter)
+          .populate("customer", "name email photoURL")
+          .select("tokenNumber status joinedAt completedAt customer")
+          .sort({ tokenNumber: 1 })
+          .lean(),
+
+        QueueTicket.countDocuments({
+          queue: queueId,
+          status: "waiting",
+          isActive: true,
+        }),
+
+        QueueTicket.countDocuments({
+          queue: queueId,
+          status: "serving",
+          isActive: true,
+        }),
+
+        QueueTicket.countDocuments({
+          queue: queueId,
+          status: "completed",
+        }),
+
+        QueueTicket.countDocuments({
+          queue: queueId,
+          status: "cancelled",
+        }),
+      ]);
+
+    return res.status(200).json({
+      success: true,
+      queue: {
+        _id: queue._id,
+        status: queue.status,
+        dateKey: queue.dateKey,
+        business: queue.business.name,
+        service: queue.service,
+        currentServingNumber: queue.currentServingNumber,
+      },
+      stats: {
+        waitingCount,
+        servingCount,
+        completedCount,
+        cancelledCount,
+        total:
+          waitingCount +
+          servingCount +
+          completedCount +
+          cancelledCount,
+      },
+      count: customers.length,
+      customers,
+    });
+  } catch (error) {
+    console.error("Get queue customers error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch queue customers",
     });
   }
 };

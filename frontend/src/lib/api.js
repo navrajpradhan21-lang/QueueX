@@ -40,6 +40,12 @@ export const businessApi = {
     getMyBusinesses:()=>
       request("/api/business/me"),
 
+    update:(businessId, updates) =>
+      request(`/api/business/${businessId}`, {
+        method: "PATCH",
+        body: JSON.stringify(updates),
+      }),
+
     getAll:()=>
       request("/api/business/allbusinesses")
 };
@@ -102,6 +108,9 @@ export const queueApi = {
   // All the queues created by owner 
   getMyQueues:(businessId)=>
     request(`/api/queues/my/${businessId}`),
+
+  getQueueCustomers: (queueId) =>
+    request(`/api/queues/${queueId}/customers`),
 
   pause:(queueId)=>
     request(`/api/queues/${queueId}/pause`,{

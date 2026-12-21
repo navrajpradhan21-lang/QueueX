@@ -3,7 +3,7 @@ import express from "express";
 import protect from "../middleware/auth.middleware.js";
 import authorize from "../middleware/authorize.middleware.js";
 
-import { createQueue,joinQueue,getBusinessQueues,getMyTickets,hideMyTicketHistory,clearMyTicketHistory,getMyQueues,pauseQueue,resumeQueue,callNextCustomer,completeCurrentCustomer,cancelTicket } from "../controllers/queue.controller.js";
+import { createQueue,joinQueue,getBusinessQueues,getMyTickets,hideMyTicketHistory,clearMyTicketHistory,getMyQueues,getQueueCustomers,pauseQueue,resumeQueue,callNextCustomer,completeCurrentCustomer,cancelTicket } from "../controllers/queue.controller.js";
 
 const QueueRouter = express.Router();
 
@@ -33,6 +33,14 @@ QueueRouter.get(
   protect,
   authorize("owner"),
   getMyQueues
+);
+
+// Owner: current customers in one queue
+QueueRouter.get(
+  "/:queueId/customers",
+  protect,
+  authorize("owner"),
+  getQueueCustomers
 );
 
 // Owner: queue lifecycle
