@@ -6,3 +6,11 @@ This way, QueueX becomes a reusable appointment and queue management platform ra
 2. In Continue.jsx, add useNavigate() and a handler for each button to navigate to its destination.
 3. The backend currently defaults new users to the customer role. For business setup, add a protected API endpoint to update the user’s role to owner, then update the Redux user state before navigating.
 4. Connect each button’s onClick to its handler.
+
+------------------------------------------------------------------
+prevents duplicate token numbers in the same queue.
+
+Important correction to our earlier implementation: We currently reserve a token first, then check for a duplicate ticket. 
+If a duplicate is found, we decrement the counter. That rollback is not safe under concurrency: 
+it could interfere with another customer's allocation. Also, a failed ticket insertion can leave a gap. 
+Before production, we should replace this with a safer transaction-based or reservation-based flow. The unique indexes remain essential

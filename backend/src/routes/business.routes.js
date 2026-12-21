@@ -10,7 +10,7 @@ const BusinessRouter = express.Router();
 BusinessRouter.post("/create",protect,createBusiness);
 
 // Only owners can view their businesses
-BusinessRouter.get("/me",protect,authorize("owner"),getMyBusinesses);
+BusinessRouter.get("/me",protect,getMyBusinesses);
 
 //getting all the businesss 
 BusinessRouter.get("/allbusinesses",getAllBusinesses)

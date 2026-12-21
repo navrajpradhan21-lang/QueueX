@@ -365,11 +365,12 @@ const Customer = () => {
                                         </div>
 
                                         <button
-                                            disabled
-                                            title="Queue booking will be available when the queue API is implemented."
-                                            className="mt-5 w-full cursor-not-allowed rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-400"
+                                            onClick={()=>navigate(`/queues/${selectedBusiness._id}`)}
+                                            title="Queue Booking."
+                                            className="mt-5 w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
                                         >
-                                            Join queue — coming soon
+                                            View available queues
+                                            <ArrowRight className="ml-2 inline size-4" />
                                         </button>
                                     </article>
                                 ))}

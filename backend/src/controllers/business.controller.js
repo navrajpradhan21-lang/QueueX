@@ -58,6 +58,7 @@ export const getMyBusinesses = async (req, res) => {
         const businesses = await Business.find({
             owner: req.user._id,
         })
+        
         if (!businesses) {
             return res.status(404).json({
                 success: false,

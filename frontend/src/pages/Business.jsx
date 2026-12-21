@@ -1,5 +1,4 @@
 
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -19,7 +18,7 @@ import {
   BriefcaseBusiness,
 } from "lucide-react";
 
-import { businessApi, serviceApi, authApi } from "@/lib/api";
+import { businessApi, serviceApi, authApi, queueApi } from "@/lib/api";
 
 const initialForm = {
   name: "",
@@ -30,6 +29,7 @@ const initialForm = {
 
 export default function Business() {
   const navigate = useNavigate();
+  const [activeSection, setActiveSection] = useState("overview");
 
   // Business state
   const [businesses, setBusinesses] = useState([]);
@@ -47,6 +47,18 @@ export default function Business() {
   const [editingService, setEditingService] = useState(null);
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
+
+  // Queue state 
+  const [queueService, setQueueService] = useState("");
+  const [queueDate, setQueueDate] = useState(
+    new Date().toLocaleDateString("en-CA")
+  );
+  const [queueSaving, setQueueSaving] = useState(false);
+  const [queueMessage, setQueueMessage] = useState("");
+
+  const [MyQueues, setMyQueues] = useState([]);
+  const [queuesLoading, setQueuesLoading] = useState(false);
+  const [queuesError, setQueuesError] = useState("");
 
   // Delete state
   const [deletingService, setDeletingService] = useState("");
@@ -77,6 +89,8 @@ export default function Business() {
 
     loadBusinesses();
   }, []);
+
+
 
   // Fetch services whenever selected business changes
   useEffect(() => {
@@ -235,6 +249,70 @@ export default function Business() {
     }
   };
 
+
+  // Create Queue handler 
+  const handleCreateQueue = async (e) => {
+    e.preventDefault();
+
+    if (!selectedBusiness) {
+      setQueueMessage("Please select a business.");
+      return;
+    }
+    if (!queueService) {
+      setQueueMessage("Please select a service.");
+      return;
+    }
+    if (!queueDate) {
+      setQueueMessage("Please select a queue date ");
+      return;
+    }
+
+
+    try {
+      setQueueSaving(true);
+      setQueueMessage("");
+
+      const response = await queueApi.create({
+        businessId: selectedBusiness,
+        serviceId: queueService,
+        dateKey: queueDate,
+      });
+
+      setQueueMessage(response.message || "Queue created successfully");
+      setQueueService("");
+      await fetchMyQueues();
+
+    } catch (error) {
+      setQueueMessage(
+        error.message || "Failed to create a queue."
+      );
+    } finally {
+      setQueueSaving(false);
+    }
+  };
+
+  // Getting all the queues own by owner 
+  const fetchMyQueues = async () => {
+    if (!selectedBusiness) return;
+    try {
+      setQueuesLoading(true);
+      setQueuesError("");
+
+      const response = await queueApi.getMyQueues(selectedBusiness);
+      setMyQueues(response.queues || []);
+
+    } catch (error) {
+      setQueuesError(error.message || "Failed to load queues");
+    } finally {
+      setQueuesLoading(false);
+    }
+  };
+
+  // Queues Refreshed whenever the owner changes the selected business
+  useEffect(() => {
+    fetchMyQueues();
+  }, [selectedBusiness])
+
   // Logout
   const handleLogout = async () => {
     try {
@@ -301,13 +379,13 @@ export default function Business() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="h-screen overflow-hidden bg-slate-50 text-slate-900">
 
       {/* Main layout */}
-      <div className="flex min-h-screen">
+      <div className="flex h-full">
 
         {/* Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-6 md:flex md:flex-col">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white p-6 md:flex md:flex-col">
 
           {/* Logo */}
           <div className="mb-10 flex items-center gap-2">
@@ -321,14 +399,23 @@ export default function Business() {
 
           {/* Navigation */}
           <nav className="flex-1 space-y-2">
-            <button className="flex w-full items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 text-left font-medium text-indigo-700">
+            <button
+              onClick={() => {
+                document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+                setActiveSection("overview");
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left font-medium transition ${activeSection === "overview" ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
+            >
               <LayoutDashboard size={19} />
               Overview
             </button>
 
             <button
-              disabled
-              className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-400"
+              onClick={() =>{
+                document.getElementById("my-queues")?.scrollIntoView({behavior:"smooth",block:"start"})
+                setActiveSection("my-queues");
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left font-medium transition ${activeSection === "my-queues" ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
             >
               <Users size={19} />
               My Queues
@@ -370,7 +457,17 @@ export default function Business() {
         </aside>
 
         {/* Main content */}
-        <main className="min-w-0 flex-1 p-5 sm:p-8 lg:p-10">
+        <main
+          onScroll={(event) => {
+            const queuesSection = event.currentTarget.querySelector("#my-queues");
+            if (queuesSection && queuesSection.getBoundingClientRect().top <= window.innerHeight * 0.45) {
+              setActiveSection("my-queues");
+            } else {
+              setActiveSection("overview");
+            }
+          }}
+          className="h-full min-w-0 flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10"
+        >
 
           {/* Header */}
           <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
@@ -712,6 +809,206 @@ export default function Business() {
               </div>
             )}
           </section>
+
+
+          {/* CREATE QUEUE SECTION  */}
+          <div className="mt-10 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm ">
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold texty-gray-900">Create Queue</h2>
+              <p className="mt-1 text-sm text-gray-500">Create a new queue for one of your services.</p>
+            </div>
+
+            <form onSubmit={handleCreateQueue} className="space-y-5">
+              {/* SERVICE */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Select Service
+                </label>
+
+                <select
+                  value={queueService}
+                  onChange={(e) =>
+                    setQueueService(e.target.value)
+                  }
+                  className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-indigo-500"
+                  required
+                >
+                  <option value="" disabled >Choose a service</option>
+                  {services.map((service) => (
+                    <option key={service._id} value={service._id}>
+                      {service.name}
+                    </option>
+                  ))}
+                </select>
+                {services.length === 0 && (
+                  <p className="mt-2 text-sm text-amber-600">
+                    Create a service before creating a queue.
+                  </p>
+                )}
+              </div>
+
+              {/* DATE */}
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Queue Date
+                </label>
+                <input type="date"
+                  value={queueDate}
+                  min={new Date().toLocaleDateString("en-CA")}
+                  onChange={(e) => setQueueDate(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-gary-300 px-4 py-3 outline-none
+                focus:border-indigo-500"
+                />
+              </div>
+              {/* MESSAGE */}
+              {queueMessage && (
+                <div className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-700">
+                  {queueMessage}
+                </div>
+              )}
+
+
+              <button type="submit"
+                disabled={queueSaving || services.length === 0 || !selectedBusiness}
+                className="rounded-xl bg-indigo-600 px-6 py-3 font-medium text-white transition
+                 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {queueSaving ? "Creating Queue .. " : "Create Queue"}
+              </button>
+
+            </form>
+          </div>
+
+
+
+          {/* MY QUEUES */}
+          <div id="my-queues" className="mt-10 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  My Queues
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  Manage queues created for your business.
+                </p>
+              </div>
+
+              <button
+                onClick={fetchMyQueues}
+                disabled={queuesLoading}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+              >
+                {queuesLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
+
+            {queuesError && (
+              <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+                {queuesError}
+              </p>
+            )}
+
+            {queuesLoading ? (
+              <p className="py-8 text-center text-gray-500">
+                Loading queues...
+              </p>
+            ) : MyQueues.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-gray-300 py-12 text-center">
+                <h3 className="font-semibold text-gray-800">
+                  No queues created yet
+                </h3>
+
+                <p className="mt-2 text-sm text-gray-500">
+                  Create a queue for one of your services to see it here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+
+                {MyQueues.map((queue) => (
+                  <div
+                    key={queue._id}
+                    className="rounded-xl border border-gray-200 p-5 transition hover:border-indigo-200"
+                  >
+
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          {queue.service?.name || "Unknown Service"}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-gray-500">
+                          Queue date: {new Date(
+                            `${queue.dateKey}T00:00:00`
+                          ).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${queue.status === "active"
+                            ? "bg-green-100 text-green-700"
+                            : queue.status === "paused"
+                              ? "bg-yellow-100 text-yellow-700"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                      >
+                        {queue.status}
+                      </span>
+
+                    </div>
+
+                    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+
+                      <div className="rounded-lg bg-gray-50 p-3">
+                        <p className="text-xs text-gray-500">Waiting</p>
+                        <p className="mt-1 text-xl font-semibold text-gray-900">
+                          {queue.stats?.waitingCount ?? 0}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-gray-50 p-3">
+                        <p className="text-xs text-gray-500">Serving</p>
+                        <p className="mt-1 text-xl font-semibold text-gray-900">
+                          {queue.stats?.servingCount ?? 0}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-gray-50 p-3">
+                        <p className="text-xs text-gray-500">Completed</p>
+                        <p className="mt-1 text-xl font-semibold text-gray-900">
+                          {queue.stats?.completedCount ?? 0}
+                        </p>
+                      </div>
+
+                      <div className="rounded-lg bg-gray-50 p-3">
+                        <p className="text-xs text-gray-500">Current Token</p>
+                        <p className="mt-1 text-xl font-semibold text-gray-900">
+                          {queue.currentServingNumber}
+                        </p>
+                      </div>
+
+                    </div>
+
+                    <div className="mt-4 border-t border-gray-100 pt-4 text-sm text-gray-500">
+                      Next token: #{queue.nextTokenNumber}
+                    </div>
+
+                  </div>
+                ))}
+
+              </div>
+            )}
+
+          </div>
+
 
           {/* Footer */}
           <footer className="mt-8 text-center text-xs text-slate-400">

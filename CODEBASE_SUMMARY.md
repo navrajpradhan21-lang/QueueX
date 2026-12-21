@@ -8,7 +8,7 @@ QueueX is a web application for joining and managing business queues. Customers 
 
 - `frontend/` — React and Vite single-page application.
 - `backend/` — Express API backed by MongoDB, Redis, and Firebase Admin.
-- `frontend/src/pages/` — Home, sign-in, role choice (`Continue`), customer, and business pages. Customer and Business are currently placeholder pages.
+- `frontend/src/pages/` — Home, sign-in, role choice (`Continue`), customer, business creation, and business dashboard pages.
 - `frontend/src/components/layout/` — Shared navigation and footer.
 - `frontend/src/store/` — Redux Toolkit store and user/session state.
 - `frontend/src/lib/` — Firebase client initialization, Google sign-in, and the shared credentialed API helper.
@@ -20,9 +20,11 @@ QueueX is a web application for joining and managing business queues. Customers 
 
 ## Frontend
 
-The frontend uses React 19, React Router, Tailwind CSS, Redux Toolkit, React Redux, Firebase Authentication, and Vite. Its routes are `/`, `/signin`, `/continue`, `/customer`, and `/mybusiness`.
+The frontend uses React 19, React Router, Tailwind CSS, Redux Toolkit, React Redux, Firebase Authentication, and Vite. Its routes include `/`, `/signin`, `/continue`, `/customer`, `/createbusiness`, `/mybusiness`, and `/queues/:businessId`.
 
 Google sign-in uses Firebase popup authentication. The client obtains a Firebase ID token and posts it to the backend; the backend verifies it and creates a Redis-backed session cookie. Redux holds the current user and restores it from the backend session on app startup. The navbar displays the user's profile image or initials and provides sign-out.
+
+The Continue page checks the signed-in user's businesses before routing to the business dashboard or business creation page. The business dashboard lets owners manage services and queues; its left navigation stays fixed while the main panel scrolls, and the active section is highlighted.
 
 Useful commands, run from `frontend/`:
 

@@ -5,9 +5,9 @@ const queueSchema = new mongoose.Schema(
         business:{
             type:mongoose.Schema.Types.ObjectId,
             ref:"Business",
-            required:"true",
+            required: true,
         },
-        services:{
+        service:{
             type:mongoose.Schema.Types.ObjectId,
             ref:"Service",
             required:true,
@@ -33,19 +33,25 @@ const queueSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
+        // The exact ticket currently being served.
+        servingTicket:{
+            type:mongoose.Schema.Types.ObjectId,
+            ref:"QueueTicket",
+            default:null,
+        },
 
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true,
+            required: "true",
         },
 },{
     timestamps:true
 });
 
-
+// one Queue per service per date.
 queueSchema.index(
-    {service:1,datakey:1},
+    { service: 1, dateKey: 1 },
     {unique:true}
 );
 

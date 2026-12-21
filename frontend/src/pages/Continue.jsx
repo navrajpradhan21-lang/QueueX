@@ -15,13 +15,17 @@ const Continue = () =>{
       try{
         setCheckingBusiness(true);
         setError("");
+
         const response = await businessApi.getMyBusinesses();
-        if(response.business && response.business.length >0){
+
+        const businesses = response.businesses || [];
+
+        if(businesses.length > 0){
           navigate("/mybusiness",{replace:true});
         }else{
           navigate("/createbusiness",{replace:true})
         }
-      }catch(error){
+      }catch(err){
         setError(err.message || "Unable to check your business.");
       }finally{
         setCheckingBusiness(false)
@@ -65,12 +69,9 @@ const Continue = () =>{
           <p className="mt-4 flex-1 text-base leading-7 text-slate-500 sm:text-lg">
             Set up your business, create queues and call customers.
           </p>
-          {/* <Button onClick={()=>navigate("/createbusiness")} type="button" className="mt-6 h-12 w-full rounded-xl bg-indigo-600 text-base font-semibold text-white hover:bg-indigo-700 sm:h-14">
-            Set up my business
-          </Button> */}
           <Button
           onClick={handleBusinessSetup}
-          disable = {checkingBusiness}
+          disabled={checkingBusiness}
           type="button"
           className="mt-6 h-12 w-full rounded-xl bg-indigo-600 text-base font-semibold text-white hover:bg-indigo-700 sm:h-14"
           >

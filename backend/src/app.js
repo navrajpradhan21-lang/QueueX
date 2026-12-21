@@ -7,7 +7,7 @@ import dotenv from "dotenv";
 import authRouter from "./routes/auth.routes.js";
 import BusinessRouter from "./routes/business.routes.js";
 import ServiceRouter from "./routes/services.routes.js";
-
+import QueueRouter from "./routes/queue.routes.js";
 const app = express();
 dotenv.config();
 
@@ -39,7 +39,7 @@ app.get("/api/health",(req,res)=>{
 app.use("/api/auth",authRouter);
 app.use("/api/business",BusinessRouter);
 app.use("/api/service", ServiceRouter);
-
+app.use("/api/queues",QueueRouter)
 
 
 export default app;

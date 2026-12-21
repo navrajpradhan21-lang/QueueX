@@ -13,7 +13,8 @@ async function request(path, options = {}) {
 
   if (!response.ok || data.success === false) {
     const error = new Error(data.message || `Request failed (${response.status})`)
-    error.status = response.status
+    error.status = response.status;
+    error.data = data;
     throw error
   }
 
@@ -71,3 +72,27 @@ export const serviceApi = {
     }) ,   
 
 };
+
+export const queueApi = {
+  create:(data)=>
+    request("/api/queues/create",{
+      method:"POST",
+      body:JSON.stringify(data)
+    }),
+  
+  join:(queueId)=>
+    request(`/api/services/${queueId}/join`,{
+      method:"POST",
+    }), 
+    
+  // Customer: get active queues for a business
+  getByBusiness:(businessId)=>
+    request(`/api/queues/business/${businessId}`),  
+
+
+  // All the queues created by owner 
+  getMyQueues:(businessId)=>
+    request(`/api/queues/my/${businessId}`)
+
+};
+
