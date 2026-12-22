@@ -47,8 +47,10 @@ export const login = async (req, res) => {
 
         res.cookie("session", sessionId, {
             httpOnly: true,
-            secure: false,
-            sameSite: "strict",
+            secure: process.env.NODE_ENV === "production",
+            sameSite: process.env.NODE_ENV === "production"
+                ? "none"
+                : "strict",
             maxAge: 1000 * 60 * 60 * 24 * 7,
         })
 
@@ -72,8 +74,10 @@ export const logout = async (req, res) => {
         }
         res.clearCookie("session", {
             httpOnly: true,
-            secure: false,
-            sameSite: "strict",
+            secure: process.env.NODE_ENV === "production",
+            sameSite: process.env.NODE_ENV === "production"
+                ? "none"
+                : "strict",
         });
         return res.status(200).json({
             success: true,
