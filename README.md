@@ -81,6 +81,24 @@ npm run dev
 
 Open `http://localhost:5173`. The backend health check is available at `http://localhost:5000/api/health`.
 
+## Run with Docker Compose
+
+Install Docker Desktop, copy the root environment template, and fill in the Firebase Web app and Firebase Admin values:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Start QueueX and its MongoDB and Redis services:
+
+```bash
+docker compose up --build
+```
+
+Open the frontend at `http://localhost:5173`; the API health check is at `http://localhost:5000/api/health`. Compose builds the React app into an Nginx image and starts the API after MongoDB and Redis report healthy. MongoDB and Redis data persist in named Docker volumes.
+
+Set `CLIENT_URL` to the exact browser origin and `VITE_API_URL` to the API origin before building for another host. The frontend Firebase variables are embedded into the static build, so rebuild the frontend after changing them. Keep the Firebase Admin private key only in the root `.env` file and out of source control.
+
 ## Useful commands
 
 Run these from the relevant project directory:
