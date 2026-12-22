@@ -27,7 +27,7 @@ app.use(express.json());
 app.use(cookieParser()); // to read cookies
 
 //HTTP request logger
-if(process.env.NODE_ENV === "devlopmet"){
+if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"))
 }
 
