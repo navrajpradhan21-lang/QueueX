@@ -1,9 +1,8 @@
-import React from 'react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { businessApi } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 
 const CreateBusiness = () => {
   const navigate = useNavigate();

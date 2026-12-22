@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CircleDashed, LogOut, UserRound, X } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'

@@ -1,10 +1,9 @@
-import React from 'react'
 import { useSelector } from 'react-redux'
 import { ArrowDown, ArrowRight, Bell, ChartNoAxesColumnIncreasing, Clock3, MapPin, Radio, ShieldCheck, Smartphone, Users } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import { Button } from '@/components/ui/button'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 const features = [
   { icon: Smartphone, title: 'Join from anywhere', text: 'Take a place in line from your phone, wherever you are.' },

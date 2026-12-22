@@ -55,11 +55,7 @@ Important settings:
 
 ### 3. Configure the frontend
 
-Copy `frontend/.env.example` to `frontend/.env.local`. Set the Firebase Web app values and keep:
-
-```env
-VITE_API_URL=http://localhost:5000
-```
+Copy `frontend/.env.example` to `frontend/.env.local` and set the Firebase Web app values. The frontend uses same-origin `/api` and `/socket.io` paths. Vite proxies these to the local backend during development; the Nginx container proxies them to the backend in Compose and production.
 
 ### 4. Install and run
 
@@ -79,7 +75,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The backend health check is available at `http://localhost:5000/api/health`.
+Open `http://localhost:5173`. The backend health check is available through the frontend origin at `http://localhost:5173/api/health`.
 
 ## Run with Docker Compose
 
@@ -95,9 +91,9 @@ Start QueueX and its MongoDB and Redis services:
 docker compose up --build
 ```
 
-Open the frontend at `http://localhost:5173`; the API health check is at `http://localhost:5000/api/health`. Compose builds the React app into an Nginx image and starts the API after MongoDB and Redis report healthy. MongoDB and Redis data persist in named Docker volumes.
+Open the frontend at `http://localhost:5173`; the API health check is at `http://localhost:5173/api/health`. Compose builds the React app into an Nginx image and starts the API after MongoDB and Redis report healthy. Nginx proxies API and Socket.IO traffic to the backend. MongoDB and Redis data persist in named Docker volumes.
 
-Set `CLIENT_URL` to the exact browser origin and `VITE_API_URL` to the API origin before building for another host. The frontend Firebase variables are embedded into the static build, so rebuild the frontend after changing them. Keep the Firebase Admin private key only in the root `.env` file and out of source control.
+Set `CLIENT_URL` to the exact browser origin before building for another host. The frontend Firebase variables are embedded into the static build, so rebuild the frontend after changing them. Keep the Firebase Admin private key only in the root `.env` file and out of source control.
 
 ## Useful commands
 
@@ -125,7 +121,7 @@ Owner-only routes use the session cookie and role authorization. Queue Socket.IO
 
 1. Deploy MongoDB and Redis and set their production connection strings in the backend environment.
 2. Set the Firebase Admin service account values in the backend environment and the Firebase Web app values in the frontend build environment.
-3. Set `CLIENT_URL` to the exact deployed frontend origin, with no trailing slash. Set `VITE_API_URL` to the deployed API origin before building the frontend.
+3. Set `CLIENT_URL` to the exact deployed frontend origin, with no trailing slash. Configure Nginx to proxy `/api/` and `/socket.io/` to the backend service.
 4. Build the frontend with `npm run build` and serve `frontend/dist` from a static host. Run the backend with `npm start` on a Node hosting service.
 5. Add the deployed frontend hostname to Firebase Authentication's authorized domains and test sign-in, HTTP requests, Socket.IO updates, and cookies using separate owner and customer accounts.
 
